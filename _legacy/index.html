@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora Drop 2025 JC | Deep Ocean Glass</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Outfit', 'sans-serif'] },
+                    colors: {
+                        ocean: {
+                            900: '#020617', // Slate 950 base
+                            800: '#0f172a', // Slate 900
+                            accent: '#06b6d4', // Cyan 500
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            /* DEEP OCEAN ATMOSPHERE */
+            background-color: #020617;
+            /* Slate 950 */
+            background-image:
+                radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.08) 0%, transparent 40%),
+                /* Cyan Light Top Left */
+                radial-gradient(circle at 85% 85%, rgba(59, 130, 246, 0.08) 0%, transparent 40%);
+            /* Blue Light Bottom Right */
+            background-attachment: fixed;
+        }
+
+        /* OCEAN GLASS PANEL */
+        .glass-panel-ocean {
+            background: rgba(15, 23, 42, 0.6);
+            /* Darker Slate with opacity */
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            /* Subtle white border */
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            /* Deep black shadow */
+            border-radius: 24px;
+        }
+
+        /* INPUTS - Deep Cuts */
+        .input-ocean {
+            background: rgba(2, 6, 23, 0.4);
+            /* Almost black */
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            color: #f1f5f9;
+            /* Slate 100 */
+            transition: all 0.3s ease;
+        }
+
+        .input-ocean:focus {
+            background: rgba(2, 6, 23, 0.8);
+            border-color: rgba(6, 182, 212, 0.4);
+            /* Cyan highlight */
+            outline: none;
+            box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.2);
+        }
+
+        /* SLIDERS - Cyan to Blue */
+        /* SLIDERS - CROSS BROWSER CUSTOM */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+            /* Required for custom track */
+            width: 100%;
+        }
+
+        /* Webkit (Chrome/Safari/Edge) */
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #22d3ee;
+            /* Cyan 400 */
+            margin-top: -4px;
+            /* Centers thumb on 8px track */
+            box-shadow: 0 0 10px rgba(34, 211, 238, 0.5);
+            cursor: pointer;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #334155;
+            /* Slate 700 */
+            border-radius: 4px;
+        }
+
+        /* Firefox */
+        input[type=range]::-moz-range-thumb {
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #22d3ee;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(34, 211, 238, 0.5);
+        }
+
+        input[type=range]::-moz-range-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #334155;
+            border-radius: 4px;
+        }
+
+        .stress-card.danger h3 {
+            color: #f87171;
+        }
+
+        .stress-card.warning h3 {
+            color: #fbbf24;
+        }
+
+        .stress-card.success h3 {
+            color: #34d399;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-950 text-slate-300 font-sans overflow-hidden">
+
+    <div class="flex h-screen w-full">
+        <!-- SIDEBAR -->
+        <aside
+            class="w-20 lg:w-20 hover:w-64 transition-all duration-300 bg-slate-900 border-r border-white/5 flex flex-col items-center hover:items-start p-4 z-40 group hover:shadow-2xl">
+            <!-- Logo Icon -->
+            <div
+                class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-white font-bold text-xl mb-10 shrink-0">
+                D
+            </div>
+
+            <!-- Nav Items -->
+            <nav class="space-y-4 w-full">
+                <button id="nav-calculator"
+                    class="w-full flex items-center gap-4 px-3 py-3 rounded-xl bg-cyan-500/10 text-cyan-400 border-r-2 border-cyan-400 transition-all overflow-hidden whitespace-nowrap">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 shrink-0" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                    <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-200">Calculadora</span>
+                </button>
+
+                <button id="nav-analytics"
+                    class="w-full flex items-center gap-4 px-3 py-3 rounded-xl text-slate-500 hover:bg-slate-800 hover:text-slate-300 transition-all overflow-hidden whitespace-nowrap">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 shrink-0" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-200">Analytics</span>
+                </button>
+
+                <button id="nav-marketing"
+                    class="w-full flex items-center gap-4 px-3 py-3 rounded-xl text-slate-500 hover:bg-slate-800 hover:text-slate-300 transition-all overflow-hidden whitespace-nowrap">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 shrink-0" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M19.428 15.428a2 2 0 00-1.022-.547l-2.384-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                    </svg>
+                    <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-200">Marketing IA</span>
+                </button>
+
+                <button
+                    class="w-full flex items-center gap-4 px-3 py-3 rounded-xl text-slate-500 hover:bg-slate-800 hover:text-slate-300 transition-all overflow-hidden whitespace-nowrap">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 shrink-0" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-200">Settings</span>
+                </button>
+            </nav>
+        </aside>
+
+        <!-- MAIN VIEWPORT -->
+        <main class="flex-1 h-full overflow-y-auto bg-slate-950 relative scroll-smooth">
+            <!-- CALCULATOR VIEW (Default) -->
+            <div id="view-calculator" class="w-full flex justify-center p-4 md:p-8 animate-fade-in">
+                <div class="max-w-[1400px] w-full mx-auto">
+                    <!-- Header -->
+                    <header class="mb-10 flex justify-between items-center px-2">
+                        <div>
+                            <h1 class="text-3xl font-normal text-white tracking-tight">Drop Calc <span
+                                    class="font-bold text-cyan-400">Ocean</span></h1>
+                            <p class="text-slate-500 text-sm font-light mt-1">Advanced Profitability System</p>
+                        </div>
+                        <button id="btnReset"
+                            class="text-xs font-medium text-slate-500 hover:text-cyan-400 transition-colors border-b border-transparent hover:border-cyan-400/50 pb-0.5">
+                            Reset All Data
+                        </button>
+                        <button id="btnSaveScenario"
+                            class="ml-4 text-xs font-medium text-cyan-400 hover:text-cyan-300 transition-colors border border-cyan-500/30 px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20">
+                            💾 Guardar
+                        </button>
+                        <button id="btnToggleHistory"
+                            class="ml-2 text-xs font-medium text-slate-400 hover:text-white transition-colors border border-white/5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10"
+                            title="Ver Historial">
+                            📜
+                        </button>
+                    </header>
+
+                    <!-- Main Grid -->
+                    <main class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+                        <!-- LEFT COLUMN: INPUTS -->
+                        <div class="lg:col-span-3 space-y-6">
+
+                            <!-- Cost Inputs -->
+                            <section class="glass-panel-ocean p-6">
+                                <h2
+                                    class="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-6 flex items-center gap-2">
+                                    <span class="w-1 h-1 bg-cyan-500 rounded-full"></span> Costos Base
+                                </h2>
+                                <div class="space-y-5">
+                                    <div class="space-y-1.5">
+                                        <label class="text-[11px] text-slate-400 font-medium ml-1">Costo
+                                            Producto</label>
+                                        <input type="number" id="productCost" placeholder="0.00" step="0.01"
+                                            class="input-ocean w-full rounded-xl py-3 px-4 text-sm font-medium">
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        <label class="text-[11px] text-slate-400 font-medium ml-1">Costo Envío</label>
+                                        <input type="number" id="shippingCost" placeholder="0.00" step="0.01"
+                                            class="input-ocean w-full rounded-xl py-3 px-4 text-sm font-medium">
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        <label class="text-[11px] text-slate-400 font-medium ml-1">CPA (Ads)</label>
+                                        <input type="number" id="cpa2" placeholder="0.00" step="0.01"
+                                            class="input-ocean w-full rounded-xl py-3 px-4 text-sm font-medium">
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- Base Metrics -->
+                            <section class="glass-panel-ocean p-6">
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div class="space-y-1.5">
+                                        <label
+                                            class="text-[10px] uppercase font-bold text-slate-500 text-center block">%
+                                            Entrega</label>
+                                        <input type="number" id="deliveryRate" value="0.75" step="0.01"
+                                            class="input-ocean w-full rounded-xl py-2 px-2 text-center text-sm">
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        <label
+                                            class="text-[10px] uppercase font-bold text-slate-500 text-center block">%
+                                            Margin</label>
+                                        <input type="number" id="profitMargin" value="0.25" step="0.05"
+                                            class="input-ocean w-full rounded-xl py-2 px-2 text-center text-sm">
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        <label
+                                            class="text-[10px] uppercase font-bold text-slate-500 text-center block">%
+                                            Impuestos</label>
+                                        <input type="number" id="taxRate" value="0" step="0.05"
+                                            class="input-ocean w-full rounded-xl py-2 px-2 text-center text-sm"
+                                            placeholder="0.00">
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+
+                        <!-- CENTER COLUMN: HERO RESULTS -->
+                        <div class="lg:col-span-5 space-y-6">
+
+                            <!-- Main Pricing Card (Emerald Ocean Theme) -->
+                            <div
+                                class="glass-panel-ocean p-8 relative overflow-hidden text-center flex flex-col justify-center min-h-[240px] border-emerald-500/10">
+                                <!-- Subtle Emerald Gradient Background -->
+                                <div
+                                    class="absolute inset-0 bg-gradient-to-br from-emerald-900/20 to-slate-900/50 pointer-events-none">
+                                </div>
+
+                                <div class="relative z-10">
+                                    <h3 class="text-xs font-bold text-emerald-400/80 uppercase tracking-widest mb-4">
+                                        Precio de Venta
+                                        Sugerido</h3>
+
+                                    <div class="text-6xl md:text-7xl font-light text-white tracking-tight mb-2"
+                                        id="resSuggestedPrice">$0.00</div>
+
+                                    <div
+                                        class="inline-flex items-center gap-2 bg-slate-950/30 px-4 py-1.5 rounded-full border border-white/5 mt-4">
+                                        <span class="text-[11px] text-slate-400">Utilidad Neta:</span>
+                                        <span id="resSuggestedUtility"
+                                            class="text-sm font-medium text-emerald-200">$0.00</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Net Profit Card (Semaphore) -->
+                            <div id="semaforoCard"
+                                class="glass-panel-ocean p-6 flex justify-between items-center relative overflow-hidden border-l-4 border-l-emerald-500/50">
+                                <div class="relative z-10">
+                                    <h3 class="text-lg font-medium text-slate-200">Net Profit</h3>
+                                    <p class="text-sm text-slate-500">Real por orden entregada</p>
+                                </div>
+                                <div class="text-right relative z-10">
+                                    <div class="text-3xl font-bold text-emerald-400" id="resNetProfit">$0.00</div>
+                                </div>
+                            </div>
+
+                            <!-- Secondary Stats -->
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="glass-panel-ocean p-5 flex flex-col items-center justify-center">
+                                    <div class="text-[10px] text-slate-500 uppercase font-bold tracking-wider mb-1">ROAS
+                                        Min</div>
+                                    <div class="text-2xl font-bold text-slate-200" id="resBreakEvenROAS">0.00</div>
+                                </div>
+                                <div class="glass-panel-ocean p-5 flex flex-col items-center justify-center">
+                                    <div class="text-[10px] text-slate-500 uppercase font-bold tracking-wider mb-1">CPA
+                                        Limit</div>
+                                    <div class="text-2xl font-bold text-rose-300" id="resBreakEvenCPA">$0.00</div>
+                                </div>
+                            </div>
+
+                            <!-- Hidden Logic Compat -->
+                            <div class="hidden">
+                                <span id="resTotalCosts"></span>
+                                <span id="resWeightedMargin"></span>
+                                <span id="resStatus"></span>
+                            </div>
+
+                            <!-- AI ADVISOR SECTION -->
+                            <div class="pt-4 border-t border-white/5">
+                                <button id="btnAiAnalyze"
+                                    class="w-full relative group overflow-hidden rounded-xl p-[1px]">
+                                    <span
+                                        class="absolute inset-0 bg-gradient-to-r from-cyan-500 via-purple-500 to-emerald-500 opacity-70 group-hover:opacity-100 transition-opacity duration-500"></span>
+                                    <div
+                                        class="relative bg-slate-900/90 rounded-xl px-6 py-3 flex items-center justify-center gap-3 transition-colors group-hover:bg-slate-900/80">
+                                        <span class="text-xl">✨</span>
+                                        <span class="font-medium text-white tracking-wide">Analizar con AI
+                                            Advisor</span>
+                                    </div>
+                                </button>
+
+                                <!-- AI Result (Hidden by default) -->
+                                <div id="aiResultContainer" class="hidden">
+                                    <p id="aiResultText">
+                                        <!-- Dynamic Content -->
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- RIGHT COLUMN: TABS (FINANCE & BUNDLES) -->
+                        <div class="lg:col-span-4 flex flex-col h-full">
+
+                            <!-- Tab Navigation -->
+                            <div class="glass-panel-ocean p-1 flex mb-6 rounded-xl relative">
+                                <button onclick="window.switchTab('finanzas')" id="btn-tab-finanzas"
+                                    class="flex-1 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all text-cyan-400 bg-cyan-500/20">
+                                    📊 Finanzas
+                                </button>
+                                <button onclick="window.switchTab('bundles')" id="btn-tab-bundles"
+                                    class="flex-1 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all text-slate-400 hover:text-white">
+                                    📦 Ofertas
+                                </button>
+                            </div>
+
+                            <!-- TAB CONTENT: FINANZAS (Default) -->
+                            <div id="tab-finanzas" class="space-y-6 animate-fade-in">
+                                <!-- Cash Flow -->
+                                <section class="glass-panel-ocean p-6">
+                                    <h3
+                                        class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-5 flex items-center gap-2">
+                                        <span class="w-1 h-1 bg-orange-400 rounded-full"></span> Cash Flow Projection
+                                    </h3>
+
+                                    <div class="grid grid-cols-2 gap-4 mb-6">
+                                        <div class="space-y-1">
+                                            <span class="text-[10px] text-slate-500 block text-right">Ads/Día</span>
+                                            <input type="number" id="dailyAdSpend" value="50"
+                                                class="input-ocean w-full rounded-lg py-2 pl-3 pr-3 text-sm text-right">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <span class="text-[10px] text-slate-500 block text-right">Días Pago</span>
+                                            <input type="number" id="paymentDelay" value="15"
+                                                class="input-ocean w-full rounded-lg py-2 pl-3 pr-3 text-sm text-right">
+                                        </div>
+                                    </div>
+
+                                    <div class="space-y-3 pt-2 border-t border-white/5">
+                                        <div class="flex justify-between items-center py-1">
+                                            <span class="text-xs text-slate-400">Capital Requerido</span>
+                                            <span class="text-sm font-bold text-orange-300"
+                                                id="resMaxCapital">$0.00</span>
+                                        </div>
+                                        <div class="flex justify-between items-center py-1">
+                                            <span class="text-xs text-slate-500">Recuperación</span>
+                                            <span class="text-xs font-medium text-cyan-300"
+                                                id="resBreakEvenDay">--</span>
+                                        </div>
+                                        <div class="flex justify-between items-center py-1">
+                                            <span class="text-xs text-slate-500">Flujo Diario</span>
+                                            <span class="text-xs font-medium text-emerald-300"
+                                                id="resDailyflow">--</span>
+                                        </div>
+                                        <div class="flex justify-between items-center py-1">
+                                            <span class="text-xs text-slate-500">Runway (Vida)</span>
+                                            <span class="text-xs font-bold" id="resRunway">--</span>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <!-- Stress Simulator -->
+                                <section class="glass-panel-ocean p-6 relative">
+                                    <h3
+                                        class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-6 flex items-center gap-2">
+                                        <span class="w-1 h-1 bg-cyan-400 rounded-full"></span> Simulador
+                                    </h3>
+
+                                    <div class="space-y-6">
+                                        <div class="space-y-4">
+                                            <div>
+                                                <div
+                                                    class="flex justify-between text-[10px] uppercase font-bold text-slate-500 mb-2">
+                                                    <span>Var. Ads</span>
+                                                    <span class="text-cyan-400" id="dispSimCpa">0%</span>
+                                                </div>
+                                                <input type="range" id="sliderCostoAds" min="-50" max="50" step="1"
+                                                    value="0"
+                                                    class="w-full appearance-none bg-transparent cursor-pointer">
+                                            </div>
+
+                                            <div>
+                                                <div
+                                                    class="flex justify-between text-[10px] uppercase font-bold text-slate-500 mb-2">
+                                                    <span>Tasa Entrega</span>
+                                                    <span class="text-blue-400" id="dispSimDelivery">75%</span>
+                                                </div>
+                                                <input type="range" id="sliderTasaEntrega" min="50" max="95" step="1"
+                                                    value="75"
+                                                    class="w-full appearance-none bg-transparent cursor-pointer">
+                                            </div>
+
+                                            <div>
+                                                <div
+                                                    class="flex justify-between text-[10px] uppercase font-bold text-slate-500 mb-2">
+                                                    <span>Var. Precio</span>
+                                                    <span class="text-emerald-400" id="dispSimPrice">0%</span>
+                                                </div>
+                                                <input type="range" id="sliderPrecio" min="-50" max="50" step="1"
+                                                    value="0"
+                                                    class="w-full appearance-none bg-transparent cursor-pointer">
+                                            </div>
+                                        </div>
+
+                                        <div id="simResultCard"
+                                            class="stress-card bg-slate-950/30 border border-white/5  rounded-xl p-3 text-center transition-all duration-300">
+                                            <span id="simResultText"
+                                                class="text-[9px] uppercase font-bold tracking-[0.1em] text-slate-600 block mb-1">Status</span>
+                                            <h3 id="gananciaSimulada"
+                                                class="text-lg font-bold text-slate-200 tracking-tight">--
+                                            </h3>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <!-- RISK MATRIX -->
+                                <section class="glass-panel-ocean p-6">
+                                    <h3
+                                        class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+                                        <span class="w-1 h-1 bg-rose-500 rounded-full"></span> Matriz de Riesgo
+                                    </h3>
+                                    <div id="riskMatrixContainer" class="overflow-x-auto">
+                                        <!-- Table injected by JS -->
+                                    </div>
+                                </section>
+                            </div>
+
+                            <!-- TAB CONTENT: BUNDLES (Hidden by default) -->
+                            <div id="tab-bundles" class="hidden space-y-4 animate-fade-in">
+
+                                <!-- CARD 1: SINGLE -->
+                                <div
+                                    class="bg-slate-900/40 rounded-xl border border-white/5 p-4 flex justify-between items-center">
+                                    <div>
+                                        <h3 class="text-[10px] uppercase font-bold text-slate-500 tracking-widest mb-1">
+                                            Unitario
+                                            (x1)</h3>
+                                        <div class="text-xl font-light text-white" id="bundPrice1">$0.00</div>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="text-[9px] text-slate-500 uppercase font-bold mb-1">Profit</div>
+                                        <div class="text-lg font-bold text-slate-200" id="bundProfit1">$0.00</div>
+                                    </div>
+                                </div>
+
+                                <!-- CARD 2: PACK x2 -->
+                                <div
+                                    class="bg-gradient-to-r from-slate-900/60 to-cyan-900/20 rounded-xl border border-cyan-500/20 p-4 relative overflow-hidden group">
+                                    <!-- BG Glow -->
+                                    <div
+                                        class="absolute -right-10 -top-10 w-32 h-32 bg-cyan-500/10 rounded-full blur-2xl group-hover:bg-cyan-500/20 transition-all">
+                                    </div>
+
+                                    <div class="flex justify-between items-start mb-3 relative z-10">
+                                        <span
+                                            class="text-xs font-bold text-cyan-400 uppercase tracking-widest flex items-center gap-2">
+                                            <span class="bg-cyan-500/20 px-1.5 rounded text-[10px]">2x</span> Pack
+                                            Pareja
+                                        </span>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-[9px] text-cyan-300">OFF%</span>
+                                            <input type="number" id="bundinputDisc2" value="15"
+                                                class="w-10 bg-black/30 border border-cyan-500/30 rounded text-center text-cyan-300 font-bold text-xs py-0.5 focus:outline-none focus:border-cyan-400">
+                                        </div>
+                                    </div>
+
+                                    <div class="flex justify-between items-end relative z-10">
+                                        <div>
+                                            <div class="text-2xl font-light text-white" id="bundPrice2">$0.00</div>
+                                            <div class="text-[10px] text-slate-500">Precio Sugerido</div>
+                                        </div>
+                                        <div class="text-right">
+                                            <div class="text-[9px] text-cyan-200/70 uppercase font-bold mb-0.5">Total
+                                                Profit</div>
+                                            <div class="text-xl font-bold text-emerald-400" id="bundProfit2">$0.00</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- CARD 3: PACK x3 -->
+                                <div
+                                    class="bg-gradient-to-r from-slate-900/60 to-blue-900/20 rounded-xl border border-blue-500/20 p-4 relative overflow-hidden group">
+                                    <div
+                                        class="absolute -right-10 -top-10 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl group-hover:bg-blue-500/20 transition-all">
+                                    </div>
+
+                                    <div class="flex justify-between items-start mb-3 relative z-10">
+                                        <span
+                                            class="text-xs font-bold text-blue-400 uppercase tracking-widest flex items-center gap-2">
+                                            <span class="bg-blue-500/20 px-1.5 rounded text-[10px]">3x</span> Pack
+                                            Familia
+                                        </span>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-[9px] text-blue-300">OFF%</span>
+                                            <input type="number" id="bundinputDisc3" value="25"
+                                                class="w-10 bg-black/30 border border-blue-500/30 rounded text-center text-blue-300 font-bold text-xs py-0.5 focus:outline-none focus:border-blue-400">
+                                        </div>
+                                    </div>
+
+                                    <div class="flex justify-between items-end relative z-10">
+                                        <div>
+                                            <div class="text-2xl font-light text-white" id="bundPrice3">$0.00</div>
+                                            <div class="text-[10px] text-slate-500">Precio Sugerido</div>
+                                        </div>
+                                        <div class="text-right">
+                                            <div class="text-[9px] text-blue-200/70 uppercase font-bold mb-0.5">Total
+                                                Profit</div>
+                                            <div class="text-xl font-bold text-emerald-400" id="bundProfit3">$0.00</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </main> <!-- Close Inner Grid -->
+                </div> <!-- Close max-w-1400 -->
+            </div> <!-- Close view-calculator -->
+
+            <!-- ANALYTICS VIEW -->
+            <div id="view-analytics" class="hidden w-full p-8 animate-fade-in max-w-7xl mx-auto">
+                <header class="mb-10">
+                    <h1 class="text-3xl font-normal text-white tracking-tight">Executive <span
+                            class="font-bold text-cyan-400">Analytics</span></h1>
+                    <p class="text-slate-500 text-sm font-light mt-1">Dashboard de Rendimiento Histórico</p>
+                </header>
+
+                <!-- EMPTY STATE -->
+                <div id="analytics-empty"
+                    class="hidden flex flex-col items-center justify-center py-20 text-center opacity-60">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-16 h-16 text-slate-600 mb-4" fill="none"
+                        viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                            d="M5 19a2 2 0 01-2-2V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1M5 19h14a2 2 0 002-2v-5a2 2 0 00-2-2H9a2 2 0 00-2 2v5a2 2 0 01-2 2z" />
+                    </svg>
+                    <p class="text-slate-400 text-lg">No hay datos aún.</p>
+                    <p class="text-slate-600 text-sm mt-2">Guarda escenarios en la calculadora para ver el análisis
+                        aquí.</p>
+                </div>
+
+                <!-- DASHBOARD CONTENT -->
+                <div id="analytics-content">
+                    <!-- KPIS -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+                        <div class="glass-panel-ocean p-6 flex flex-col justify-center border-yellow-500/10">
+                            <div class="text-[11px] uppercase font-bold text-slate-500 tracking-widest mb-2">Producto
+                                Estrella 🏆</div>
+                            <div class="text-xl font-bold text-yellow-300 truncate" id="kpi-star-product">--</div>
+                            <div class="text-xs text-slate-500 mt-1">Mayor Ganancia Neta</div>
+                        </div>
+                        <div class="glass-panel-ocean p-6 flex flex-col justify-center border-cyan-500/10">
+                            <div class="text-[11px] uppercase font-bold text-slate-500 tracking-widest mb-2">Margen
+                                Promedio</div>
+                            <div class="text-4xl font-bold text-cyan-400" id="kpi-avg-margin">0%</div>
+                        </div>
+                        <div class="glass-panel-ocean p-6 flex flex-col justify-center border-blue-500/10">
+                            <div class="text-[11px] uppercase font-bold text-slate-500 tracking-widest mb-2">Capital
+                                Total Req.</div>
+                            <div class="text-4xl font-light text-blue-300" id="kpi-total-capital">$0.00</div>
+                        </div>
+                    </div>
+
+                    <!-- CHARTS GRID -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                        <!-- CHART 1: RANKING -->
+                        <div class="glass-panel-ocean p-6 h-[400px] relative">
+                            <h3 class="text-xs uppercase font-bold text-slate-400 mb-6">Ranking de Rentabilidad</h3>
+                            <div class="absolute inset-0 top-12 p-6">
+                                <canvas id="chartRanking"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- CHART 2: COST STRUCTURE -->
+                        <div class="glass-panel-ocean p-6 h-[400px] relative">
+                            <h3 class="text-xs uppercase font-bold text-slate-400 mb-6">Estructura de Costos Promedio
+                            </h3>
+                            <div class="absolute inset-0 top-12 p-6 flex justify-center">
+                                <canvas id="chartCosts"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- GROWTH SIMULATOR -->
+                    <section class="glass-panel-ocean p-8 relative overflow-hidden group border-purple-500/10 mb-20">
+                        <!-- Background decoration -->
+                        <div
+                            class="absolute -left-20 -bottom-20 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-purple-500/20 transition-all duration-700">
+                        </div>
+
+                        <div
+                            class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 relative z-10">
+                            <div>
+                                <h2 class="text-xl font-light text-white flex items-center gap-2">
+                                    <span class="p-1.5 rounded-lg bg-purple-500/20 text-purple-300">📈</span>
+                                    Proyección de Escalamiento
+                                </h2>
+                                <p class="text-slate-500 text-xs mt-1">Simula el interés compuesto reinvirtiendo
+                                    ganancias</p>
+                            </div>
+                            <div class="mt-4 md:mt-0 text-right">
+                                <div class="text-[10px] uppercase font-bold text-purple-400 tracking-widest mb-1">
+                                    Capital Final Estimado</div>
+                                <div class="text-3xl font-bold text-white" id="growthFinalCapital">$0.00</div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 relative z-10">
+                            <!-- CONTROLS -->
+                            <div class="lg:col-span-4 space-y-6">
+                                <div class="space-y-2">
+                                    <label class="text-[11px] text-slate-400 font-bold uppercase">Capital Inicial
+                                        ($)</label>
+                                    <input type="number" id="growthInitial" value="500"
+                                        class="input-ocean w-full rounded-xl py-2 px-3 text-sm">
+                                </div>
+                                <div class="space-y-2">
+                                    <label class="text-[11px] text-slate-400 font-bold uppercase">Profit Mensual
+                                        (%)</label>
+                                    <input type="number" id="growthRate" value="30"
+                                        class="input-ocean w-full rounded-xl py-2 px-3 text-sm">
+                                </div>
+                                <div class="space-y-2">
+                                    <div class="flex justify-between">
+                                        <label class="text-[11px] text-slate-400 font-bold uppercase">Meses</label>
+                                        <span class="text-xs text-white" id="dispMonths">6</span>
+                                    </div>
+                                    <input type="range" id="growthMonths" min="3" max="24" value="6"
+                                        class="w-full appearance-none bg-transparent cursor-pointer h-2 bg-slate-700 rounded-lg accent-purple-500">
+                                </div>
+                                <div class="space-y-2">
+                                    <div class="flex justify-between">
+                                        <label class="text-[11px] text-slate-400 font-bold uppercase">%
+                                            Reinversión</label>
+                                        <span class="text-xs text-purple-400 font-bold" id="dispReinvest">50%</span>
+                                    </div>
+                                    <input type="range" id="growthReinvest" min="0" max="100" value="50"
+                                        class="w-full appearance-none bg-transparent cursor-pointer h-2 bg-slate-700 rounded-lg accent-purple-500">
+                                </div>
+                            </div>
+
+                            <!-- CHART -->
+                            <div class="lg:col-span-8 h-[300px]">
+                                <canvas id="chartGrowth"></canvas>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <!-- MARKETING VIEW -->
+            <div id="view-marketing" class="w-full hidden p-8 animate-fade-in max-w-7xl mx-auto">
+                <header class="mb-10">
+                    <h1 class="text-3xl font-normal text-white tracking-tight">Marketing <span
+                            class="font-bold text-fuchsia-400">AI</span></h1>
+                    <p class="text-slate-500 text-sm font-light mt-1">Generador de Contenido Viral</p>
+                </header>
+
+                <!-- GENERATOR CARD -->
+                <div class="glass-panel-ocean p-8 relative overflow-hidden group border-fuchsia-500/10">
+                    <!-- Background decoration -->
+                    <div
+                        class="absolute -right-20 -top-20 w-64 h-64 bg-fuchsia-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-fuchsia-500/20 transition-all duration-700">
+                    </div>
+
+                    <div class="relative z-10 space-y-6">
+                        <!-- Input: Product Name -->
+                        <div class="space-y-2">
+                            <label class="text-[11px] text-slate-400 font-bold uppercase">Nombre del Producto /
+                                Tema</label>
+                            <input type="text" id="mktTopic" placeholder="Ej: Corrector de Postura 3000"
+                                class="input-ocean w-full rounded-xl py-3 px-4 text-white placeholder-slate-600 focus:border-fuchsia-500/50">
+                        </div>
+
+                        <!-- Selector: Type -->
+                        <div class="space-y-2">
+                            <label class="text-[11px] text-slate-400 font-bold uppercase">Tipo de Contenido</label>
+                            <div class="relative">
+                                <select id="mktType"
+                                    class="input-ocean w-full rounded-xl py-3 px-4 text-white appearance-none cursor-pointer hover:bg-slate-800/50 focus:border-fuchsia-500/50">
+                                    <option value="tiktok">🎵 Guion para TikTok (Hook Viral)</option>
+                                    <option value="facebook">📘 Copy para Facebook Ads (AIDA)</option>
+                                    <option value="email">📧 Email de Recuperación de Carrito</option>
+                                </select>
+                                <div
+                                    class="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M19 9l-7 7-7-7"></path>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Button -->
+                        <button id="btnMktGenerate"
+                            class="w-full py-4 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-500 hover:to-purple-500 text-white font-bold shadow-lg shadow-fuchsia-500/20 transition-all active:scale-[0.98] flex items-center justify-center gap-2">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                            <span>Generar Copy</span>
+                        </button>
+
+                        <!-- Result Area -->
+                        <div id="mktResultContainer" class="hidden animate-fade-in-up">
+                            <label class="text-[11px] text-slate-400 font-bold uppercase mb-2 block">Resultado
+                                Generado</label>
+                            <div class="bg-slate-900/50 border border-white/5 rounded-xl p-6 relative">
+                                <textarea id="mktOutput" readonly
+                                    class="w-full bg-transparent border-none text-slate-300 font-mono text-sm leading-relaxed resize-none h-[250px] focus:ring-0 scrollbar-thin scrollbar-thumb-slate-700"></textarea>
+
+                                <!-- Copy Button Overlay -->
+                                <button
+                                    onclick="navigator.clipboard.writeText(document.getElementById('mktOutput').value)"
+                                    class="absolute top-4 right-4 p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
+                                    title="Copiar">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main> <!-- Close Outer Main -->
+    </div> <!-- Close Flex Container -->
+
+
+
+    <!-- DRAWER: SAVED SCENARIOS -->
+    <aside id="historyDrawer"
+        class="fixed inset-y-0 right-0 w-80 bg-slate-900/95 backdrop-blur-xl border-l border-white/10 shadow-2xl transform translate-x-full transition-transform duration-300 z-50 p-6 flex flex-col">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                <span>💾</span> Historial
+            </h2>
+            <button id="btnCloseHistory"
+                class="text-slate-400 hover:text-white transition-colors p-1 hover:bg-white/5 rounded-full">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <div id="historyList" class="flex-1 overflow-y-auto space-y-3 pr-1 custom-scrollbar">
+            <!-- Items injected by JS -->
+            <p class="text-slate-500 text-center text-sm mt-10">No hay escenarios guardados.</p>
+        </div>
+
+        <div class="mt-4 pt-4 border-t border-white/5 text-center">
+            <p class="text-[10px] text-slate-600">Almacenado localmente</p>
+        </div>
+    </aside>
+
+    <!-- JS Logic -->
+    <script type="module" src="logica.js"></script>
+</body>
+
+</html>
