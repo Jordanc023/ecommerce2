@@ -11,9 +11,18 @@ const config: Config = {
             colors: {
                 background: "var(--background)",
                 foreground: "var(--foreground)",
+                brand: {
+                    darkest: '#190019',
+                    dark: '#2B124C',
+                    primary: '#522B5B',
+                    accent: '#854F6C',
+                    light: '#DFB6B2',
+                    lightest: '#FBE4D8',
+                }
             },
             fontFamily: {
                 sans: ['Outfit', 'sans-serif'],
+                mono: ['var(--font-mono)', 'monospace'],
             },
         },
     },

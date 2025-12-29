@@ -1,8 +1,12 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { CheckCircle, XCircle, Scale, Plus, Package, Trash2 } from 'lucide-react';
+import {
+    CheckCircle, XCircle, Scale, Plus, Package, Trash2,
+    ArrowRight, TrendingUp, DollarSign, Activity, Calendar
+} from 'lucide-react';
 
+// --- TYPES ---
 interface DailyConfig {
     sellingPrice: number;
     productCost: number;
@@ -14,6 +18,7 @@ interface DailyInputs {
     grossSales: number;
     dispatchedSales: number;
     adSpend: number;
+    date: string; // Allow manual date entry
 }
 
 type DayTag = 'testeo' | 'escalado' | 'estable' | null;
@@ -21,14 +26,16 @@ type DayTag = 'testeo' | 'escalado' | 'estable' | null;
 interface DailyRecord {
     id: string;
     date: string;
-    fullDate: string; // ISO date for filtering
+    fullDate: string;
     productId: string;
     productName: string;
-    inputs: DailyInputs;
+    inputs: Omit<DailyInputs, 'date'>;
     profit: number;
     status: 'profitable' | 'loss' | 'breakeven';
     tag?: DayTag;
     note?: string;
+    realCPA: number;
+    dispatchRate: number;
 }
 
 interface SavedProduct {
@@ -47,40 +54,44 @@ const DEFAULT_CONFIG: DailyConfig = {
 };
 
 export function DailyControlView() {
+    // --- STATE ---
     const [config, setConfig] = useState<DailyConfig>(DEFAULT_CONFIG);
     const [inputs, setInputs] = useState<DailyInputs>({
         grossSales: 0,
         dispatchedSales: 0,
-        adSpend: 0
+        adSpend: 0,
+        date: new Date().toISOString().split('T')[0]
     });
     const [history, setHistory] = useState<DailyRecord[]>([]);
     const [products, setProducts] = useState<SavedProduct[]>([]);
     const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+    const [selectedTag, setSelectedTag] = useState<DayTag>(null);
+    const [note, setNote] = useState('');
+    const [viewMode, setViewMode] = useState<'input' | 'history'>('input');
     const [showSimulator, setShowSimulator] = useState(false);
-    const [scaleCapital, setScaleCapital] = useState(500); // Capital disponible
-    const [paymentDays, setPaymentDays] = useState(5); // Días para cobrar
-    const [selectedTag, setSelectedTag] = useState<DayTag>(null); // Etiqueta del día
-    const [note, setNote] = useState(''); // Nota del día
 
-    // Cargar productos del historial de la calculadora
+    // Simulator State
+    const [scaleCapital, setScaleCapital] = useState(500);
+    const [paymentDays, setPaymentDays] = useState(5);
+
+    // --- DATA LOADING ---
     useEffect(() => {
         const loadProducts = () => {
             const saved = localStorage.getItem('calc_history');
             if (saved) {
                 try {
                     const parsed = JSON.parse(saved);
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
                     const productList: SavedProduct[] = parsed.map((scenario: any) => {
                         const shippingBase = scenario.data?.params?.shippingCost || 0;
                         const deliveryRate = scenario.data?.params?.deliveryRate || 0.70;
-                        // Calcular ENVÍO BLINDADO (ajustado por devoluciones)
                         const adjustedShipping = deliveryRate > 0 ? shippingBase / deliveryRate : shippingBase;
-
                         return {
                             id: scenario.id,
                             name: scenario.name,
                             sellingPrice: scenario.data?.results?.sellingPrice || 0,
                             productCost: scenario.data?.params?.productCost || 0,
-                            shippingCost: adjustedShipping // Usar envío blindado, no el base
+                            shippingCost: adjustedShipping
                         };
                     });
                     setProducts(productList);
@@ -90,12 +101,10 @@ export function DailyControlView() {
             }
         };
         loadProducts();
-        // Escuchar cambios en localStorage
         window.addEventListener('storage', loadProducts);
         return () => window.removeEventListener('storage', loadProducts);
     }, []);
 
-    // Cargar historial diario
     useEffect(() => {
         const saved = localStorage.getItem('daily_control_history');
         if (saved) {
@@ -107,30 +116,27 @@ export function DailyControlView() {
         }
     }, []);
 
-    // Guardar historial diario
     useEffect(() => {
         if (history.length > 0) {
             localStorage.setItem('daily_control_history', JSON.stringify(history));
         }
     }, [history]);
 
-    // Seleccionar producto
+    // --- LOGIC ---
     const handleSelectProduct = (product: SavedProduct) => {
         setSelectedProductId(product.id);
         setConfig({
             sellingPrice: product.sellingPrice,
             productCost: product.productCost,
-            operativeCost: product.shippingCost, // Envío como costo operativo
+            operativeCost: product.shippingCost,
             productName: product.name
         });
     };
 
-    // CPA Break-Even
     const breakEvenCPA = useMemo(() => {
         return config.sellingPrice - config.productCost - config.operativeCost;
     }, [config]);
 
-    // Cálculos principales
     const results = useMemo(() => {
         const { grossSales, dispatchedSales, adSpend } = inputs;
         const dispatchRate = grossSales > 0 ? (dispatchedSales / grossSales) * 100 : 0;
@@ -145,49 +151,6 @@ export function DailyControlView() {
         return { dispatchRate, realCPA, unitProfit, totalProfit, status };
     }, [inputs, breakEvenCPA]);
 
-    // Sistema de Alertas de CPA
-    const cpaAlert = useMemo(() => {
-        if (!isFinite(results.realCPA) || breakEvenCPA <= 0) {
-            return { level: 'none', percentage: 0, message: '', color: 'slate' };
-        }
-
-        const percentage = (results.realCPA / breakEvenCPA) * 100;
-
-        if (percentage < 60) {
-            return {
-                level: 'safe',
-                percentage,
-                message: '¡Excelente! Tu CPA está muy por debajo del límite.',
-                color: 'emerald',
-                emoji: '🟢'
-            };
-        } else if (percentage < 90) {
-            return {
-                level: 'warning',
-                percentage,
-                message: 'Precaución: Tu CPA se acerca al límite. Monitorea tus ads.',
-                color: 'amber',
-                emoji: '🟡'
-            };
-        } else if (percentage < 100) {
-            return {
-                level: 'danger',
-                percentage,
-                message: '⚠️ ALERTA: Tu CPA está muy cerca del límite. Optimiza urgente.',
-                color: 'orange',
-                emoji: '🟠'
-            };
-        } else {
-            return {
-                level: 'critical',
-                percentage,
-                message: '🚨 CRÍTICO: Tu CPA supera el límite. Estás perdiendo dinero.',
-                color: 'rose',
-                emoji: '🔴'
-            };
-        }
-    }, [results.realCPA, breakEvenCPA]);
-
     const formatMoney = (n: number) => {
         if (!isFinite(n)) return '∞';
         return '$ ' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -196,759 +159,389 @@ export function DailyControlView() {
     const saveToHistory = () => {
         if (!selectedProductId) return;
 
-        const now = new Date();
         const newRecord: DailyRecord = {
             id: Date.now().toString(),
-            date: now.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }),
-            fullDate: now.toISOString().split('T')[0], // YYYY-MM-DD
+            date: new Date(inputs.date).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }),
+            fullDate: inputs.date,
             productId: selectedProductId,
             productName: config.productName,
-            inputs: { ...inputs },
+            inputs: {
+                grossSales: inputs.grossSales,
+                dispatchedSales: inputs.dispatchedSales,
+                adSpend: inputs.adSpend
+            },
             profit: results.totalProfit,
             status: results.status,
             tag: selectedTag,
-            note: note.trim() || undefined
+            note: note.trim() || undefined,
+            realCPA: results.realCPA,
+            dispatchRate: results.dispatchRate
         };
-        setHistory([newRecord, ...history].slice(0, 30)); // Últimos 30 registros
-        setInputs({ grossSales: 0, dispatchedSales: 0, adSpend: 0 });
-        setSelectedTag(null); // Reset tag
-        setNote(''); // Reset note
+        setHistory([newRecord, ...history].slice(0, 50));
+        setInputs(prev => ({ ...prev, grossSales: 0, dispatchedSales: 0, adSpend: 0 }));
+        setSelectedTag(null);
+        setNote('');
     };
 
     const deleteRecord = (id: string, e: React.MouseEvent) => {
-        e.stopPropagation(); // Evitar seleccionar el producto si fuera el caso
-        if (confirm('¿Estás seguro de eliminar este registro?')) {
-            const newHistory = history.filter(r => r.id !== id);
-            setHistory(newHistory);
+        e.stopPropagation();
+        if (confirm('Eliminar registro?')) {
+            setHistory(history.filter(r => r.id !== id));
         }
     };
 
-    // Historial filtrado por producto seleccionado
+    // Filtered History for this product
     const filteredHistory = useMemo(() => {
-        if (!selectedProductId) return history;
+        if (!selectedProductId) return [];
         return history.filter(r => r.productId === selectedProductId);
     }, [history, selectedProductId]);
 
-    // Totales del producto seleccionado
-    const productTotals = useMemo(() => {
-        const records = filteredHistory;
-        const totalProfit = records.reduce((acc, r) => acc + r.profit, 0);
-        const totalSales = records.reduce((acc, r) => acc + r.inputs.dispatchedSales, 0);
-        const totalAdSpend = records.reduce((acc, r) => acc + r.inputs.adSpend, 0);
-        const days = records.length;
-        return { totalProfit, totalSales, totalAdSpend, days };
-    }, [filteredHistory]);
-
-    // Análisis de Tendencia
-    const trendAnalysis = useMemo(() => {
-        if (filteredHistory.length < 2) {
-            return { trend: 'neutral', trendValue: 0, avgProfit: 0, avgCPA: 0, bestDay: null, worstDay: null };
-        }
-
-        const last7 = filteredHistory.slice(0, 7);
-        const profits = last7.map(r => r.profit);
-        const avgProfit = profits.reduce((a, b) => a + b, 0) / profits.length;
-
-        // Calcular tendencia (últimos 3 días vs primeros 3 días)
-        const recent = profits.slice(0, Math.min(3, profits.length));
-        const older = profits.slice(-Math.min(3, profits.length));
-        const recentAvg = recent.reduce((a, b) => a + b, 0) / recent.length;
-        const olderAvg = older.reduce((a, b) => a + b, 0) / older.length;
-        const trendValue = olderAvg !== 0 ? ((recentAvg - olderAvg) / Math.abs(olderAvg)) * 100 : 0;
-
-        let trend: 'up' | 'down' | 'neutral' = 'neutral';
-        if (trendValue > 10) trend = 'up';
-        else if (trendValue < -10) trend = 'down';
-
-        // CPA promedio de los últimos días
-        const totalAds = last7.reduce((a, r) => a + r.inputs.adSpend, 0);
-        const totalSales = last7.reduce((a, r) => a + r.inputs.dispatchedSales, 0);
-        const avgCPA = totalSales > 0 ? totalAds / totalSales : 0;
-
-        // Mejor y peor día
-        const sortedByProfit = [...last7].sort((a, b) => b.profit - a.profit);
-        const bestDay = sortedByProfit[0] || null;
-        const worstDay = sortedByProfit[sortedByProfit.length - 1] || null;
-
-        return { trend, trendValue, avgProfit, avgCPA, bestDay, worstDay, profits };
-    }, [filteredHistory]);
-
-    // Simulador de Escala - Calcula proyecciones
+    // Scale Simulator Logic
     const scaleProjections = useMemo(() => {
-        // CPA promedio del historial
-        const avgCPA = productTotals.totalSales > 0
-            ? productTotals.totalAdSpend / productTotals.totalSales
-            : 6; // Default CPA si no hay historial
+        // Calculate average CPA from history
+        const totalAdSpend = filteredHistory.reduce((acc, r) => acc + r.inputs.adSpend, 0);
+        const totalSales = filteredHistory.reduce((acc, r) => acc + r.inputs.dispatchedSales, 0);
+        const avgCPA = totalSales > 0 ? totalAdSpend / totalSales : 6;
 
-        // Margen por venta = CPA Break-Even - CPA Promedio
-        // Si no hay historial, usar el 70% del breakEvenCPA como margen estimado
-        const marginPerSale = productTotals.totalSales > 0
-            ? breakEvenCPA - avgCPA
-            : breakEvenCPA * 0.7;
-
-        // Capital máximo por día = Capital / días de pago
+        const marginPerSale = breakEvenCPA - avgCPA;
         const maxDailySpend = paymentDays > 0 ? scaleCapital / paymentDays : scaleCapital;
 
-        // Generar niveles de escala
         const levels = [25, 50, 100, 150, 200, 300, 500].filter(spend => spend <= maxDailySpend * 1.5);
 
         return levels.map(dailySpend => {
             const estimatedSales = avgCPA > 0 ? Math.floor(dailySpend / avgCPA) : 0;
             const dailyProfit = estimatedSales * marginPerSale;
             const capitalNeeded = dailySpend * paymentDays;
-            const weeklyProfit = dailyProfit * 7;
-            const monthlyProfit = dailyProfit * 30;
             const isAffordable = capitalNeeded <= scaleCapital;
 
             return {
                 dailySpend,
                 estimatedSales,
                 dailyProfit,
-                weeklyProfit,
-                monthlyProfit,
+                monthlyProfit: dailyProfit * 30,
                 capitalNeeded,
-                isAffordable,
-                avgCPA,
-                marginPerSale
+                isAffordable
             };
         });
-    }, [productTotals, scaleCapital, paymentDays, breakEvenCPA]);
+    }, [filteredHistory, breakEvenCPA, scaleCapital, paymentDays]);
 
+
+    // --- RENDER ---
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 animate-in fade-in duration-500">
+        <div className="flex flex-col h-full gap-6 animate-in fade-in duration-500">
 
-            {/* LEFT COLUMN - ROI Controller (3 cols) */}
-            <div className="lg:col-span-3 space-y-5">
-                {/* Header Card */}
-                <div className="bg-gradient-to-r from-[#0f172a] via-[#1e293b]/80 to-[#0f172a] rounded-3xl border border-white/5 p-6 relative overflow-hidden">
-                    {/* Decorative glow */}
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-orange-500/10 rounded-full blur-3xl" />
-                    <div className="absolute bottom-0 left-0 w-24 h-24 bg-emerald-500/10 rounded-full blur-3xl" />
-
-                    <div className="relative z-10">
-                        <div className="flex items-start justify-between mb-4">
-                            <div>
-                                <div className="flex items-center gap-2 mb-1">
-                                    <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500 to-yellow-600 flex items-center justify-center">
-                                        <span className="text-sm">📊</span>
-                                    </div>
-                                    <h1 className="text-xl font-bold text-white">
-                                        Control <span className="bg-gradient-to-r from-orange-400 to-yellow-400 bg-clip-text text-transparent">Diario</span>
-                                    </h1>
-                                </div>
-                                <p className="text-slate-500 text-xs ml-10">ROI Controller • E-commerce Analytics</p>
-                            </div>
-                            {selectedProductId && (
-                                <div className="text-right">
-                                    <p className="text-[10px] text-slate-600 uppercase tracking-wider">CPA Límite</p>
-                                    <p className="text-lg font-bold text-orange-400">{formatMoney(breakEvenCPA)}</p>
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Product Selector Bar */}
-                        {selectedProductId ? (
-                            <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-4 border border-white/10">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500/20 to-orange-500/20 border border-purple-500/30 flex items-center justify-center">
-                                            <Package size={20} className="text-purple-400" />
-                                        </div>
-                                        <div>
-                                            <p className="text-sm font-bold text-white">{config.productName}</p>
-                                            <div className="flex items-center gap-3 mt-1">
-                                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                                    Precio: {formatMoney(config.sellingPrice)}
-                                                </span>
-                                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                                                    Costo: {formatMoney(config.productCost)}
-                                                </span>
-                                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-400 border border-orange-500/20">
-                                                    Op: {formatMoney(config.operativeCost)}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <button
-                                        onClick={() => setSelectedProductId(null)}
-                                        className="text-[10px] text-slate-500 hover:text-white transition-colors"
-                                    >
-                                        Cambiar
-                                    </button>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="bg-amber-500/10 backdrop-blur-sm rounded-2xl p-4 border border-amber-500/20 text-center">
-                                <p className="text-amber-400 text-sm">👆 Selecciona un producto de la lista para comenzar</p>
-                            </div>
-                        )}
-                    </div>
+            {/* 1. Header & Controls */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold text-white flex items-center gap-3">
+                        <span className="p-2 bg-brand-primary/20 rounded-lg text-brand-light"><Scale size={20} /></span>
+                        Financial Command
+                    </h1>
+                    <p className="text-slate-500 text-sm pl-11">Daily Profit & Loss Ledger</p>
                 </div>
 
-                {/* Inputs Card */}
-                <div className="bg-gradient-to-br from-[#0f172a] to-[#1e293b]/60 rounded-3xl border border-white/5 p-6 relative overflow-hidden">
-                    <div className="absolute top-0 left-0 w-40 h-40 bg-orange-500/5 rounded-full blur-3xl" />
-
-                    <div className="relative z-10">
-                        <div className="flex items-center gap-2 mb-5">
-                            <div className="w-6 h-6 rounded-lg bg-orange-500/20 flex items-center justify-center">
-                                <span className="text-xs">📥</span>
-                            </div>
-                            <h3 className="text-xs font-semibold text-white uppercase tracking-wider">Datos del Día</h3>
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-4">
-                            <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-4 border border-white/10 hover:border-orange-500/30 transition-colors group">
-                                <label className="block text-[10px] text-slate-500 uppercase mb-2 group-hover:text-orange-400 transition-colors">Ventas Brutas</label>
-                                <div className="flex items-end gap-1">
-                                    <input
-                                        type="text"
-                                        inputMode="decimal"
-                                        value={inputs.grossSales || ''}
-                                        onChange={(e) => setInputs(i => ({ ...i, grossSales: parseInt(e.target.value) || 0 }))}
-                                        placeholder="0"
-                                        className="w-full bg-transparent text-3xl font-bold text-white outline-none placeholder-slate-700"
-                                    />
-                                    <span className="text-slate-600 text-sm mb-1">uds</span>
-                                </div>
-                            </div>
-                            <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-4 border border-white/10 hover:border-emerald-500/30 transition-colors group">
-                                <label className="block text-[10px] text-slate-500 uppercase mb-2 group-hover:text-emerald-400 transition-colors">Despachadas</label>
-                                <div className="flex items-end gap-1">
-                                    <input
-                                        type="text"
-                                        inputMode="decimal"
-                                        value={inputs.dispatchedSales || ''}
-                                        onChange={(e) => setInputs(i => ({ ...i, dispatchedSales: parseInt(e.target.value) || 0 }))}
-                                        placeholder="0"
-                                        className="w-full bg-transparent text-3xl font-bold text-white outline-none placeholder-slate-700"
-                                    />
-                                    <span className="text-slate-600 text-sm mb-1">uds</span>
-                                </div>
-                            </div>
-                            <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-4 border border-white/10 hover:border-orange-500/30 transition-colors group">
-                                <label className="block text-[10px] text-slate-500 uppercase mb-2 group-hover:text-orange-400 transition-colors">Gasto Ads</label>
-                                <div className="flex items-end gap-1">
-                                    <span className="text-slate-600 text-lg mb-0.5">$</span>
-                                    <input
-                                        type="text"
-                                        inputMode="decimal"
-                                        value={inputs.adSpend || ''}
-                                        onChange={(e) => setInputs(i => ({ ...i, adSpend: parseFloat(e.target.value) || 0 }))}
-                                        placeholder="0"
-                                        className="w-full bg-transparent text-3xl font-bold text-white outline-none placeholder-slate-700"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Results Card */}
-                <div className="bg-gradient-to-br from-[#0f172a] to-[#1e293b]/60 rounded-3xl border border-white/5 p-6 relative overflow-hidden">
-                    {/* Status Hero - Large */}
-                    <div className={`rounded-2xl p-6 mb-5 relative overflow-hidden ${results.status === 'profitable' ? 'bg-gradient-to-r from-emerald-500/20 via-emerald-500/10 to-transparent border border-emerald-500/20'
-                        : results.status === 'breakeven' ? 'bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-transparent border border-amber-500/20'
-                            : 'bg-gradient-to-r from-rose-500/20 via-rose-500/10 to-transparent border border-rose-500/20'
-                        }`}>
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-4">
-                                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${results.status === 'profitable' ? 'bg-emerald-500/20'
-                                    : results.status === 'breakeven' ? 'bg-amber-500/20'
-                                        : 'bg-rose-500/20'
-                                    }`}>
-                                    {results.status === 'profitable' && <CheckCircle size={28} className="text-emerald-400" />}
-                                    {results.status === 'breakeven' && <Scale size={28} className="text-amber-400" />}
-                                    {results.status === 'loss' && <XCircle size={28} className="text-rose-400" />}
-                                </div>
-                                <div>
-                                    <p className={`text-sm font-bold uppercase tracking-wider ${results.status === 'profitable' ? 'text-emerald-400'
-                                        : results.status === 'breakeven' ? 'text-amber-400'
-                                            : 'text-rose-400'
-                                        }`}>
-                                        {results.status === 'profitable' ? 'Día Rentable' : results.status === 'breakeven' ? 'Punto de Equilibrio' : 'Día en Pérdida'}
-                                    </p>
-                                    <p className="text-slate-500 text-xs">Resultado neto del día</p>
-                                </div>
-                            </div>
-                            <div className="text-right">
-                                <p className="text-3xl font-bold text-white">{formatMoney(results.totalProfit)}</p>
-                                <p className="text-[10px] text-slate-500">{inputs.dispatchedSales} ventas despachadas</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Metrics Grid */}
-                    <div className="grid grid-cols-4 gap-3 mb-5">
-                        <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3 text-center border border-white/5">
-                            <p className="text-[9px] text-slate-500 uppercase mb-1">CPA Real</p>
-                            <p className={`text-lg font-bold ${results.realCPA <= breakEvenCPA ? 'text-emerald-400' : 'text-rose-400'}`}>{formatMoney(results.realCPA)}</p>
-                        </div>
-                        <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3 text-center border border-white/5">
-                            <p className="text-[9px] text-slate-500 uppercase mb-1">Margen</p>
-                            <p className={`text-lg font-bold ${results.unitProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{formatMoney(results.unitProfit)}</p>
-                        </div>
-                        <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3 text-center border border-white/5">
-                            <p className="text-[9px] text-slate-500 uppercase mb-1">Ads</p>
-                            <p className="text-lg font-bold text-white">{formatMoney(inputs.adSpend)}</p>
-                        </div>
-                        <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3 text-center border border-white/5">
-                            <p className="text-[9px] text-slate-500 uppercase mb-1">Despacho</p>
-                            <p className={`text-lg font-bold ${results.dispatchRate >= 80 ? 'text-emerald-400' : 'text-amber-400'}`}>{results.dispatchRate.toFixed(0)}%</p>
-                        </div>
-                    </div>
-
-                    {/* CPA Alert - Professional Design */}
-                    {cpaAlert.level !== 'none' && inputs.dispatchedSales > 0 && (
-                        <div className="rounded-2xl p-4 mb-4 bg-gradient-to-r from-slate-900/80 via-slate-800/50 to-slate-900/80 border border-white/10 backdrop-blur-xl">
-                            {/* Header */}
-                            <div className="flex items-center justify-between mb-3">
-                                <div className="flex items-center gap-3">
-                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${cpaAlert.color === 'emerald' ? 'bg-emerald-500/20' :
-                                        cpaAlert.color === 'amber' ? 'bg-amber-500/20' :
-                                            cpaAlert.color === 'orange' ? 'bg-orange-500/20' :
-                                                'bg-rose-500/20'
-                                        }`}>
-                                        <span className="text-xl">{cpaAlert.emoji}</span>
-                                    </div>
-                                    <div>
-                                        <p className="text-[10px] text-slate-500 uppercase tracking-wider">Salud del CPA</p>
-                                        <p className={`text-sm font-bold ${cpaAlert.color === 'emerald' ? 'text-emerald-400' :
-                                            cpaAlert.color === 'amber' ? 'text-amber-400' :
-                                                cpaAlert.color === 'orange' ? 'text-orange-400' :
-                                                    'text-rose-400'
-                                            }`}>
-                                            {cpaAlert.level === 'safe' ? 'Óptimo' :
-                                                cpaAlert.level === 'warning' ? 'Precaución' :
-                                                    cpaAlert.level === 'danger' ? 'Peligro' : 'Crítico'}
-                                        </p>
-                                    </div>
-                                </div>
-                                <div className="text-right">
-                                    <p className="text-lg font-bold text-white">{cpaAlert.percentage.toFixed(0)}%</p>
-                                    <p className="text-[9px] text-slate-500">del límite</p>
-                                </div>
-                            </div>
-
-                            {/* Gauge Bar */}
-                            <div className="relative mb-3">
-                                <div className="flex gap-1 h-3">
-                                    {/* Segmentos de la barra */}
-                                    <div className={`flex-1 rounded-l-full ${cpaAlert.percentage >= 0 ? 'bg-emerald-500' : 'bg-slate-700'}`} />
-                                    <div className={`flex-1 ${cpaAlert.percentage >= 20 ? 'bg-emerald-500' : 'bg-slate-700'}`} />
-                                    <div className={`flex-1 ${cpaAlert.percentage >= 40 ? 'bg-emerald-400' : 'bg-slate-700'}`} />
-                                    <div className={`flex-1 ${cpaAlert.percentage >= 60 ? 'bg-amber-500' : 'bg-slate-700'}`} />
-                                    <div className={`flex-1 ${cpaAlert.percentage >= 80 ? 'bg-orange-500' : 'bg-slate-700'}`} />
-                                    <div className={`flex-1 rounded-r-full ${cpaAlert.percentage >= 100 ? 'bg-rose-500' : 'bg-slate-700'}`} />
-                                </div>
-                                {/* Labels */}
-                                <div className="flex justify-between mt-1">
-                                    <span className="text-[8px] text-slate-600">0%</span>
-                                    <span className="text-[8px] text-slate-600">60%</span>
-                                    <span className="text-[8px] text-slate-600">100%</span>
-                                </div>
-                            </div>
-
-                            {/* Footer */}
-                            <div className="flex items-center justify-between pt-2 border-t border-white/5">
-                                <div className="flex items-center gap-4">
-                                    <div>
-                                        <p className="text-[9px] text-slate-500">CPA Real</p>
-                                        <p className="text-xs font-semibold text-white">{formatMoney(results.realCPA)}</p>
-                                    </div>
-                                    <div className="text-slate-600">→</div>
-                                    <div>
-                                        <p className="text-[9px] text-slate-500">CPA Límite</p>
-                                        <p className="text-xs font-semibold text-slate-400">{formatMoney(breakEvenCPA)}</p>
-                                    </div>
-                                </div>
-                                <div className={`px-3 py-1 rounded-full text-[10px] font-semibold ${cpaAlert.color === 'emerald' ? 'bg-emerald-500/20 text-emerald-400' :
-                                    cpaAlert.color === 'amber' ? 'bg-amber-500/20 text-amber-400' :
-                                        cpaAlert.color === 'orange' ? 'bg-orange-500/20 text-orange-400' :
-                                            'bg-rose-500/20 text-rose-400'
-                                    }`}>
-                                    {cpaAlert.level === 'safe' ? '✓ Seguro' :
-                                        cpaAlert.level === 'warning' ? '⚡ Monitorear' :
-                                            cpaAlert.level === 'danger' ? '⚠️ Optimizar' : '🚨 Urgente'}
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Note Input */}
-                    <div className="mb-4">
-                        <p className="text-[9px] text-slate-500 uppercase mb-2">Nota del día (opcional)</p>
-                        <input
-                            type="text"
-                            value={note}
-                            onChange={(e) => setNote(e.target.value)}
-                            placeholder="Ej: Subí presupuesto, cambié creativo..."
-                            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500/50 transition-colors"
-                        />
-                    </div>
-
-                    {/* Tag Selector */}
-                    <div className="mb-4">
-                        <p className="text-[9px] text-slate-500 uppercase mb-2">Etiqueta del día (opcional)</p>
-                        <div className="flex gap-2">
-                            {[
-                                { value: 'testeo', label: '🧪 Testeo', color: 'purple' },
-                                { value: 'escalado', label: '🚀 Escalado', color: 'orange' },
-                                { value: 'estable', label: '✅ Estable', color: 'emerald' }
-                            ].map(tag => (
-                                <button
-                                    key={tag.value}
-                                    onClick={() => setSelectedTag(selectedTag === tag.value ? null : tag.value as DayTag)}
-                                    className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold transition-all ${selectedTag === tag.value
-                                        ? tag.color === 'purple' ? 'bg-purple-500/30 text-purple-400 border border-purple-500/50'
-                                            : tag.color === 'orange' ? 'bg-orange-500/30 text-orange-400 border border-orange-500/50'
-                                                : 'bg-emerald-500/30 text-emerald-400 border border-emerald-500/50'
-                                        : 'bg-white/5 text-slate-400 border border-white/10 hover:border-white/20'
-                                        }`}
-                                >
-                                    {tag.label}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Save Button */}
+                <div className="flex items-center gap-2 bg-black/40 p-1 rounded-xl border border-white/10">
                     <button
-                        onClick={saveToHistory}
-                        disabled={!selectedProductId || (inputs.dispatchedSales === 0 && inputs.adSpend === 0)}
-                        className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 to-yellow-600 text-white font-semibold text-sm hover:opacity-90 transition-opacity disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                        onClick={() => setViewMode('input')}
+                        className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${viewMode === 'input' ? 'bg-brand-primary text-white shadow-lg shadow-brand-primary/20' : 'text-slate-500 hover:text-white'}`}
                     >
-                        <Plus size={16} /> Guardar Día {selectedTag && `(${selectedTag})`}
+                        New Entry
+                    </button>
+                    <button
+                        onClick={() => setViewMode('history')}
+                        className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${viewMode === 'history' ? 'bg-brand-primary text-white shadow-lg shadow-brand-primary/20' : 'text-slate-500 hover:text-white'}`}
+                    >
+                        Ledger History
                     </button>
                 </div>
             </div>
 
-            {/* RIGHT COLUMN */}
-            <div className="lg:col-span-2 space-y-4">
-                {/* Products List */}
-                <div className="bg-[#111827]/80 backdrop-blur-xl rounded-3xl border border-white/5 p-5">
-                    <h3 className="text-[10px] font-semibold text-purple-400 uppercase tracking-wider mb-4">📦 Mis Productos</h3>
-
-                    <div className="space-y-2 max-h-[180px] overflow-y-auto custom-scrollbar">
-                        {products.length === 0 ? (
-                            <div className="text-center py-4 text-slate-600">
-                                <p className="text-xs">Sin productos guardados</p>
-                                <p className="text-[10px] mt-1">Guarda escenarios en la Calculadora</p>
+            {/* 2. Asset Selector */}
+            <div className="bg-brand-darkest/40 border border-white/5 rounded-2xl p-1 overflow-hidden">
+                {selectedProductId ? (
+                    <div className="flex items-center justify-between p-3 bg-white/5 rounded-xl">
+                        <div className="flex items-center gap-4">
+                            <div className="w-10 h-10 rounded bg-gradient-to-br from-brand-primary to-brand-accent flex items-center justify-center text-white font-bold text-lg shadow-lg">
+                                {config.productName.charAt(0)}
                             </div>
-                        ) : (
-                            products.map((product) => (
+                            <div>
+                                <h2 className="text-white font-bold">{config.productName}</h2>
+                                <div className="flex items-center gap-3 text-xs text-slate-400 font-mono mt-0.5">
+                                    <span>ID: {selectedProductId.slice(0, 6)}</span>
+                                    <span className="text-slate-600">|</span>
+                                    <span>Break-Even: <span className="text-orange-400">{formatMoney(breakEvenCPA)}</span></span>
+                                </div>
+                            </div>
+                        </div>
+                        <button
+                            onClick={() => setSelectedProductId(null)}
+                            className="text-xs text-slate-500 hover:text-white underline decoration-slate-700 underline-offset-4"
+                        >
+                            Change Asset
+                        </button>
+                    </div>
+                ) : (
+                    <div className="p-6 text-center">
+                        <p className="text-slate-500 text-sm mb-4">Select an active asset to manage</p>
+                        <div className="flex flex-wrap justify-center gap-2">
+                            {products.map(p => (
                                 <button
-                                    key={product.id}
-                                    onClick={() => handleSelectProduct(product)}
-                                    className={`w-full flex items-center justify-between p-3 rounded-xl border transition-all ${selectedProductId === product.id
-                                        ? 'bg-purple-500/20 border-purple-500/30'
-                                        : 'bg-slate-900/30 border-white/5 hover:border-purple-500/20'
-                                        }`}
+                                    key={p.id}
+                                    onClick={() => handleSelectProduct(p)}
+                                    className="px-4 py-2 bg-white/5 hover:bg-brand-primary/20 border border-white/10 hover:border-brand-primary/50 rounded-lg text-xs text-slate-300 hover:text-white transition-all"
                                 >
-                                    <div className="text-left">
-                                        <p className="text-xs font-semibold text-white">{product.name}</p>
-                                        <p className="text-[10px] text-slate-500">{formatMoney(product.sellingPrice)}</p>
-                                    </div>
-                                    {selectedProductId === product.id && (
-                                        <div className="w-2 h-2 rounded-full bg-purple-400" />
-                                    )}
+                                    {p.name}
                                 </button>
-                            ))
-                        )}
-                    </div>
-                </div>
-
-                {/* History */}
-                <div className="bg-[#111827]/80 backdrop-blur-xl rounded-3xl border border-white/5 p-5">
-                    <div className="flex items-center justify-between mb-4">
-                        <h3 className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">📅 Historial</h3>
-                        {productTotals.days > 0 && <span className="text-[9px] text-slate-600">{productTotals.days} días</span>}
-                    </div>
-
-                    {/* Totals */}
-                    <div className="grid grid-cols-3 gap-2 mb-4">
-                        <div className="bg-slate-900/50 rounded-xl p-2 text-center">
-                            <p className="text-[9px] text-slate-500 uppercase">Profit</p>
-                            <p className={`text-sm font-bold ${productTotals.totalProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {formatMoney(productTotals.totalProfit)}
-                            </p>
-                        </div>
-                        <div className="bg-slate-900/50 rounded-xl p-2 text-center">
-                            <p className="text-[9px] text-slate-500 uppercase">Ventas</p>
-                            <p className="text-sm font-bold text-white">{productTotals.totalSales}</p>
-                        </div>
-                        <div className="bg-slate-900/50 rounded-xl p-2 text-center">
-                            <p className="text-[9px] text-slate-500 uppercase">Ads</p>
-                            <p className="text-sm font-bold text-orange-400">{formatMoney(productTotals.totalAdSpend)}</p>
+                            ))}
+                            {products.length === 0 && <span className="text-xs text-slate-600">No products found. Use Calculator first.</span>}
                         </div>
                     </div>
-
-                    {/* Trend Analysis */}
-                    {
-                        filteredHistory.length >= 2 && (
-                            <div className="bg-gradient-to-r from-slate-900/60 to-slate-800/40 rounded-xl p-3 mb-4 border border-white/5">
-                                <div className="flex items-center justify-between mb-2">
-                                    <p className="text-[9px] text-slate-500 uppercase tracking-wider">📈 Tendencia</p>
-                                    <div className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${trendAnalysis.trend === 'up' ? 'bg-emerald-500/20 text-emerald-400' :
-                                        trendAnalysis.trend === 'down' ? 'bg-rose-500/20 text-rose-400' :
-                                            'bg-slate-500/20 text-slate-400'
-                                        }`}>
-                                        {trendAnalysis.trend === 'up' ? '↑' : trendAnalysis.trend === 'down' ? '↓' : '→'}
-                                        {trendAnalysis.trend === 'up' ? ' Subiendo' :
-                                            trendAnalysis.trend === 'down' ? ' Bajando' : ' Estable'}
-                                    </div>
-                                </div>
-
-                                {/* Mini Chart */}
-                                {'profits' in trendAnalysis && trendAnalysis.profits && (
-                                    <div className="flex items-end gap-1 h-12 mb-2">
-                                        {(trendAnalysis.profits as number[]).slice(0, 7).reverse().map((profit, i) => {
-                                            const maxProfit = Math.max(...(trendAnalysis.profits as number[]).map(Math.abs));
-                                            const height = maxProfit > 0 ? (Math.abs(profit) / maxProfit) * 100 : 0;
-                                            return (
-                                                <div
-                                                    key={i}
-                                                    className="flex-1 rounded-t transition-all"
-                                                    style={{ height: `${Math.max(height, 10)}%` }}
-                                                >
-                                                    <div
-                                                        className={`w-full h-full rounded-t ${profit >= 0 ? 'bg-emerald-500/60' : 'bg-rose-500/60'}`}
-                                                    />
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-
-                                {/* Stats Row */}
-                                <div className="grid grid-cols-3 gap-2 text-center">
-                                    <div>
-                                        <p className="text-[8px] text-slate-600">Profit/Día</p>
-                                        <p className={`text-[10px] font-bold ${trendAnalysis.avgProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                            {formatMoney(trendAnalysis.avgProfit)}
-                                        </p>
-                                    </div>
-                                    <div>
-                                        <p className="text-[8px] text-slate-600">CPA Prom.</p>
-                                        <p className="text-[10px] font-bold text-orange-400">{formatMoney(trendAnalysis.avgCPA)}</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-[8px] text-slate-600">Variación</p>
-                                        <p className={`text-[10px] font-bold ${trendAnalysis.trendValue >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                            {trendAnalysis.trendValue >= 0 ? '+' : ''}{trendAnalysis.trendValue.toFixed(0)}%
-                                        </p>
-                                    </div>
-                                </div>
-
-                                {/* Best/Worst Day */}
-                                {trendAnalysis.bestDay && trendAnalysis.worstDay && (
-                                    <div className="flex gap-2 mt-2 pt-2 border-t border-white/5">
-                                        <div className="flex-1 bg-emerald-500/10 rounded-lg p-1.5 text-center">
-                                            <p className="text-[8px] text-emerald-400/60">Mejor</p>
-                                            <p className="text-[9px] font-semibold text-emerald-400">{formatMoney(trendAnalysis.bestDay.profit)}</p>
-                                        </div>
-                                        <div className="flex-1 bg-rose-500/10 rounded-lg p-1.5 text-center">
-                                            <p className="text-[8px] text-rose-400/60">Peor</p>
-                                            <p className="text-[9px] font-semibold text-rose-400">{formatMoney(trendAnalysis.worstDay.profit)}</p>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        )
-                    }
-
-                    {/* List */}
-                    <div className="space-y-2 max-h-[200px] overflow-y-auto custom-scrollbar">
-                        {filteredHistory.length === 0 ? (
-                            <div className="text-center py-4 text-slate-600">
-                                <p className="text-xs">Sin registros</p>
-                            </div>
-                        ) : (
-                            filteredHistory.map((record) => (
-                                <div key={record.id} className="bg-slate-900/30 rounded-xl p-2 border border-white/5 hover:bg-slate-900/50 transition-colors group">
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <div className={`w-2 h-2 rounded-full ${record.status === 'profitable' ? 'bg-emerald-400'
-                                                : record.status === 'breakeven' ? 'bg-amber-400'
-                                                    : 'bg-rose-400'
-                                                }`} />
-                                            <div>
-                                                <div className="flex items-center gap-2">
-                                                    <p className="text-[10px] font-semibold text-white">{record.date}</p>
-                                                    {record.tag && (
-                                                        <span className={`text-[8px] px-1.5 rounded-full ${record.tag === 'testeo' ? 'bg-purple-500/20 text-purple-400' :
-                                                            record.tag === 'escalado' ? 'bg-orange-500/20 text-orange-400' :
-                                                                'bg-emerald-500/20 text-emerald-400'
-                                                            }`}>
-                                                            {record.tag.charAt(0).toUpperCase()}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <p className="text-[9px] text-slate-500">{record.productName}</p>
-                                            </div>
-                                        </div>
-                                        <div className="flex items-center gap-3">
-                                            <p className={`text-xs font-bold ${record.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                                {formatMoney(record.profit)}
-                                            </p>
-                                            <button
-                                                onClick={(e) => deleteRecord(record.id, e)}
-                                                className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-rose-500/20 rounded-lg text-slate-500 hover:text-rose-400 transition-all"
-                                                title="Eliminar registro"
-                                            >
-                                                <Trash2 size={12} />
-                                            </button>
-                                        </div>
-                                    </div>
-                                    {record.note && (
-                                        <div className="mt-1 ml-4 pl-2 border-l border-white/10">
-                                            <p className="text-[9px] text-slate-400 italic truncate">{record.note}</p>
-                                        </div>
-                                    )}
-                                </div>
-                            ))
-                        )}
-                    </div>
-                </div>
-
-                {/* Scale Simulator Toggle */}
-                <button
-                    onClick={() => setShowSimulator(!showSimulator)}
-                    className={`w-full py-3 rounded-2xl text-sm font-semibold transition-all flex items-center justify-center gap-2 ${showSimulator
-                        ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30'
-                        : 'bg-white/5 text-slate-400 border border-white/10 hover:text-white'
-                        }`}
-                >
-                    🚀 {showSimulator ? 'Ocultar Simulador' : 'Simulador de Escala'}
-                </button>
+                )}
             </div>
 
-            {/* SCALE SIMULATOR - Full Width */}
-            {showSimulator && selectedProductId && (
-                <div className="lg:col-span-5 bg-gradient-to-br from-orange-900/20 via-[#111827]/90 to-[#0f172a]/90 backdrop-blur-xl rounded-3xl border border-orange-500/20 p-6">
-                    <div className="flex items-center justify-between mb-6">
-                        <div>
-                            <h3 className="text-sm font-bold text-orange-400">🚀 Simulador de Escala</h3>
-                            <p className="text-[10px] text-slate-500">Proyecciones basadas en tu CPA histórico</p>
-                        </div>
-                        <div className="flex gap-4">
-                            <div className="bg-slate-900/50 rounded-xl p-3 border border-white/5">
-                                <label className="block text-[9px] text-slate-500 uppercase mb-1">Capital Disponible</label>
-                                <div className="flex items-center gap-1">
-                                    <span className="text-slate-500">$</span>
+            {/* 3. MAIN CONTENT: Input vs History */}
+            {selectedProductId && viewMode === 'input' && (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+
+                    {/* INPUT FORM */}
+                    <div className="lg:col-span-7 flex flex-col gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {/* Gross Sales */}
+                            <div className="bg-brand-darkest/60 border border-white/10 p-5 rounded-2xl group hover:border-brand-primary/30 transition-colors">
+                                <label className="text-[10px] uppercase text-slate-300 font-bold mb-2 block tracking-wider">Gross Sales</label>
+                                <div className="relative">
                                     <input
-                                        type="text"
-                                        inputMode="decimal"
-                                        value={scaleCapital || ''}
-                                        onChange={(e) => setScaleCapital(parseFloat(e.target.value) || 0)}
-                                        className="w-20 bg-transparent text-lg font-bold text-white outline-none"
+                                        type="number"
+                                        value={inputs.grossSales || ''}
+                                        onChange={e => setInputs({ ...inputs, grossSales: parseInt(e.target.value) || 0 })}
+                                        className="w-full bg-transparent text-3xl font-mono font-bold text-white outline-none placeholder-white/20"
+                                        placeholder="0"
+                                    />
+                                    <span className="text-xs text-slate-600 absolute right-0 top-1/2 -translate-y-1/2">Units</span>
+                                </div>
+                            </div>
+
+                            {/* Dispatched */}
+                            <div className="bg-brand-darkest/60 border border-white/10 p-5 rounded-2xl group hover:border-brand-primary/30 transition-colors">
+                                <label className="text-[10px] uppercase text-slate-300 font-bold mb-2 block tracking-wider">Dispatched</label>
+                                <div className="relative">
+                                    <input
+                                        type="number"
+                                        value={inputs.dispatchedSales || ''}
+                                        onChange={e => setInputs({ ...inputs, dispatchedSales: parseInt(e.target.value) || 0 })}
+                                        className="w-full bg-transparent text-3xl font-mono font-bold text-white outline-none placeholder-white/20"
+                                        placeholder="0"
+                                    />
+                                    <span className="text-xs text-slate-600 absolute right-0 top-1/2 -translate-y-1/2">Units</span>
+                                </div>
+                            </div>
+
+                            {/* Ad Spend */}
+                            <div className="bg-brand-darkest/60 border border-white/10 p-5 rounded-2xl group hover:border-brand-primary/30 transition-colors">
+                                <label className="text-[10px] uppercase text-slate-300 font-bold mb-2 block tracking-wider">Ad Spend</label>
+                                <div className="relative">
+                                    <span className="absolute left-0 top-1 text-slate-600 text-lg">$</span>
+                                    <input
+                                        type="number"
+                                        value={inputs.adSpend || ''}
+                                        onChange={e => setInputs({ ...inputs, adSpend: parseFloat(e.target.value) || 0 })}
+                                        className="w-full bg-transparent text-3xl font-mono font-bold text-white outline-none placeholder-white/20 pl-4"
+                                        placeholder="0.00"
                                     />
                                 </div>
                             </div>
-                            <div className="bg-slate-900/50 rounded-xl p-3 border border-white/5">
-                                <label className="block text-[9px] text-slate-500 uppercase mb-1">Días para Cobrar</label>
+                        </div>
+
+                        {/* Date & Tags Row */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="bg-brand-darkest/40 border border-white/5 rounded-xl p-3 flex items-center gap-3">
+                                <Calendar size={16} className="text-slate-500" />
                                 <input
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={paymentDays || ''}
-                                    onChange={(e) => setPaymentDays(parseInt(e.target.value) || 0)}
-                                    className="w-12 bg-transparent text-lg font-bold text-white outline-none"
+                                    type="date"
+                                    value={inputs.date}
+                                    onChange={e => setInputs({ ...inputs, date: e.target.value })}
+                                    className="bg-transparent text-sm text-slate-300 outline-none flex-1 font-mono"
                                 />
                             </div>
+                            <div className="bg-brand-darkest/40 border border-white/5 rounded-xl p-3 flex gap-1">
+                                {['testeo', 'escalado', 'estable'].map(t => (
+                                    <button
+                                        key={t}
+                                        onClick={() => setSelectedTag(selectedTag === t ? null : t as DayTag)}
+                                        className={`flex-1 text-[10px] uppercase font-bold rounded py-1 transition-all ${selectedTag === t ? 'bg-brand-primary text-white shadow-lg shadow-brand-primary/20' : 'bg-white/5 text-slate-400 hover:text-white border border-transparent hover:border-white/10'}`}
+                                    >
+                                        {t}
+                                    </button>
+                                ))}
+                            </div>
                         </div>
+
+                        <input
+                            type="text"
+                            placeholder="Optional note..."
+                            value={note}
+                            onChange={e => setNote(e.target.value)}
+                            className="w-full bg-brand-darkest/60 border border-white/10 rounded-xl p-4 text-sm text-white placeholder-slate-500 outline-none focus:border-brand-primary/50 transition-colors"
+                        />
+
+                        <button
+                            onClick={saveToHistory}
+                            disabled={inputs.dispatchedSales === 0 && inputs.adSpend === 0}
+                            className="w-full py-4 bg-white text-black font-bold uppercase tracking-widest rounded-xl hover:bg-brand-lightest transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_20px_rgba(255,255,255,0.1)]"
+                        >
+                            Commit Entry
+                        </button>
                     </div>
 
-                    {/* Info Badges */}
-                    <div className="flex flex-wrap gap-3 mb-4">
-<div className="px-3 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/20">
-                            <span className="text-[10px] text-orange-400">CPA Promedio: </span>
-                            <span className="text-xs font-bold text-orange-400">
-                                {scaleProjections[0] ? formatMoney(scaleProjections[0].avgCPA) : '$6.00'}
-                            </span>
+                    {/* RESULTS PANEL */}
+                    <div className="lg:col-span-5 flex flex-col gap-6">
+                        {/* Live Profit Card */}
+                        <div className={`relative rounded-3xl p-1 overflow-hidden transition-all duration-700 ${results.status === 'profitable' ? 'bg-gradient-to-b from-emerald-500/30 to-emerald-500/5' : results.status === 'loss' ? 'bg-gradient-to-b from-rose-500/30 to-rose-500/5' : 'bg-gradient-to-b from-amber-500/30 to-amber-500/5'}`}>
+                            <div className="bg-[#0f1115] rounded-[22px] p-6 h-full relative z-10">
+                                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Estimated Profit</h3>
+                                <div className={`text-5xl font-bold font-mono tracking-tighter mb-6 ${results.totalProfit >= 0 ? 'text-white' : 'text-rose-400'}`}>
+                                    {formatMoney(results.totalProfit)}
+                                </div>
+
+                                <div className="space-y-4">
+                                    {/* CPA Meter */}
+                                    <div>
+                                        <div className="flex justify-between text-[10px] uppercase font-bold text-slate-400 mb-2">
+                                            <span>Start</span>
+                                            <span>Break-Even: {formatMoney(breakEvenCPA)}</span>
+                                        </div>
+                                        <div className="h-2 bg-slate-800 rounded-full overflow-hidden relative">
+                                            <div
+                                                className={`absolute top-0 bottom-0 left-0 transition-all duration-500 ${results.realCPA > breakEvenCPA ? 'bg-rose-500' : 'bg-emerald-500'}`}
+                                                style={{ width: `${Math.min((results.realCPA / (breakEvenCPA * 1.5)) * 100, 100)}%` }}
+                                            />
+                                        </div>
+                                        <div className="flex justify-between mt-2">
+                                            <div>
+                                                <span className="text-[10px] text-slate-500 uppercase block">Real CPA</span>
+                                                <span className="text-sm font-mono font-bold text-white">{formatMoney(results.realCPA)}</span>
+                                            </div>
+                                            <div className="text-right">
+                                                <span className="text-[10px] text-slate-500 uppercase block">Dispatch %</span>
+                                                <span className={`text-sm font-mono font-bold ${results.dispatchRate < 80 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                                                    {results.dispatchRate.toFixed(1)}%
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <div className="px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-                            <span className="text-[10px] text-emerald-400">Margen/Venta: </span>
-                            <span className="text-xs font-bold text-emerald-400">
-                                {scaleProjections[0] ? formatMoney(scaleProjections[0].marginPerSale) : formatMoney(breakEvenCPA * 0.7)}
-                            </span>
-                        </div>
-                        <div className="px-3 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/20">
-                            <span className="text-[10px] text-orange-400">CPA Límite: </span>
-                            <span className="text-xs font-bold text-orange-400">{formatMoney(breakEvenCPA)}</span>
-                        </div>
+
+                        {/* Simulator Toggle */}
+                        <button
+                            onClick={() => setShowSimulator(!showSimulator)}
+                            className="flex items-center justify-center gap-2 py-3 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all text-xs font-bold uppercase"
+                        >
+                            <Activity size={16} />
+                            {showSimulator ? 'Hide Simulator' : 'Show Scale Simulator'}
+                        </button>
                     </div>
-                    <div className="overflow-x-auto">
-                        <table className="w-full">
-                            <thead>
-                                <tr className="text-[9px] text-slate-500 uppercase">
-                                    <th className="text-left py-2 px-3">Ads/Día</th>
-                                    <th className="text-center py-2 px-3">Ventas Est.</th>
-                                    <th className="text-center py-2 px-3">Profit/Día</th>
-                                    <th className="text-center py-2 px-3">Profit/Semana</th>
-                                    <th className="text-center py-2 px-3">Profit/Mes</th>
-                                    <th className="text-center py-2 px-3">Capital Req.</th>
-                                    <th className="text-center py-2 px-3">Estado</th>
+                </div>
+            )}
+
+            {/* 4. HISTORY VIEW */}
+            {selectedProductId && viewMode === 'history' && (
+                <div className="flex-1 bg-black/40 border border-white/10 rounded-2xl overflow-hidden flex flex-col">
+                    <div className="p-4 border-b border-white/10 flex justify-between items-center bg-white/5">
+                        <h3 className="text-sm font-bold text-white">Ledger History</h3>
+                        <span className="text-xs text-slate-500">{filteredHistory.length} records</span>
+                    </div>
+                    <div className="flex-1 overflow-auto">
+                        <table className="w-full text-left border-collapse">
+                            <thead className="bg-white/5 text-[10px] uppercase text-slate-500 font-bold sticky top-0 backdrop-blur-md">
+                                <tr>
+                                    <th className="p-3">Date</th>
+                                    <th className="p-3 text-right">Sales</th>
+                                    <th className="p-3 text-right">Spend</th>
+                                    <th className="p-3 text-right">Profit</th>
+                                    <th className="p-3 text-right">CPA</th>
+                                    <th className="p-3 text-center">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                {scaleProjections.map((proj, i) => (
-                                    <tr key={i} className={`border-t border-white/5 ${proj.isAffordable ? '' : 'opacity-40'}`}>
-                                        <td className="py-3 px-3">
-                                            <span className="text-sm font-bold text-white">{formatMoney(proj.dailySpend)}</span>
+                            <tbody className="divide-y divide-white/5">
+                                {filteredHistory.map(r => (
+                                    <tr key={r.id} className="hover:bg-white/5 transition-colors group">
+                                        <td className="p-3">
+                                            <div className="text-xs text-slate-300 font-mono">{r.date}</div>
+                                            {r.tag && <span className="inline-block mt-1 text-[9px] px-1.5 py-0.5 rounded bg-white/10 text-slate-400 uppercase">{r.tag}</span>}
                                         </td>
-                                        <td className="text-center py-3 px-3">
-                                            <span className="text-sm text-slate-300">{proj.estimatedSales}</span>
+                                        <td className="p-3 text-right text-xs font-mono text-slate-400">{r.inputs.dispatchedSales} / {r.inputs.grossSales}</td>
+                                        <td className="p-3 text-right text-xs font-mono text-slate-400">{formatMoney(r.inputs.adSpend)}</td>
+                                        <td className={`p-3 text-right text-xs font-bold font-mono ${r.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                            {formatMoney(r.profit)}
                                         </td>
-                                        <td className="text-center py-3 px-3">
-                                            <span className={`text-sm font-semibold ${proj.dailyProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                                {formatMoney(proj.dailyProfit)}
-                                            </span>
-                                        </td>
-                                        <td className="text-center py-3 px-3">
-                                            <span className={`text-sm ${proj.weeklyProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                                {formatMoney(proj.weeklyProfit)}
-                                            </span>
-                                        </td>
-                                        <td className="text-center py-3 px-3">
-                                            <span className={`text-sm font-bold ${proj.monthlyProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                                {formatMoney(proj.monthlyProfit)}
-                                            </span>
-                                        </td>
-                                        <td className="text-center py-3 px-3">
-                                            <span className="text-sm text-orange-400">{formatMoney(proj.capitalNeeded)}</span>
-                                        </td>
-                                        <td className="text-center py-3 px-3">
-                                            {proj.isAffordable ? (
-                                                <span className="px-2 py-1 rounded-full text-[10px] bg-emerald-500/20 text-emerald-400">✓ Viable</span>
-                                            ) : (
-                                                <span className="px-2 py-1 rounded-full text-[10px] bg-rose-500/20 text-rose-400">✗ Sin capital</span>
-                                            )}
+                                        <td className="p-3 text-right text-xs font-mono text-slate-400">{formatMoney(r.realCPA)}</td>
+                                        <td className="p-3 text-center">
+                                            <button
+                                                onClick={(e) => deleteRecord(r.id, e)}
+                                                className="p-1.5 bg-rose-500/10 text-rose-500 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-rose-500/20"
+                                            >
+                                                <Trash2 size={12} />
+                                            </button>
                                         </td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
+                        {filteredHistory.length === 0 && (
+                            <div className="p-8 text-center text-slate-600 text-sm">No history records found for this asset.</div>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* 5. SIMULATOR PANEL (Conditional) */}
+            {showSimulator && selectedProductId && (
+                <div className="bg-gradient-to-br from-indigo-900/20 to-purple-900/20 border border-indigo-500/20 rounded-2xl p-6 animate-in slide-in-from-bottom-10 fade-in">
+                    <div className="flex justify-between items-center mb-6">
+                        <h3 className="text-indigo-300 font-bold flex items-center gap-2">
+                            <TrendingUp size={18} /> Scale Simulator
+                        </h3>
+                        <div className="flex gap-4">
+                            <label className="flex items-center gap-2 text-xs text-slate-400">
+                                Capital:
+                                <input
+                                    type="number"
+                                    value={scaleCapital}
+                                    onChange={e => setScaleCapital(parseFloat(e.target.value) || 0)}
+                                    className="w-16 bg-black/40 border border-white/10 rounded px-2 py-1 text-white font-mono"
+                                />
+                            </label>
+                            <label className="flex items-center gap-2 text-xs text-slate-400">
+                                Payment Days:
+                                <input
+                                    type="number"
+                                    value={paymentDays}
+                                    onChange={e => setPaymentDays(parseFloat(e.target.value) || 0)}
+                                    className="w-12 bg-black/40 border border-white/10 rounded px-2 py-1 text-white font-mono"
+                                />
+                            </label>
+                        </div>
                     </div>
 
-                    {/* Recommendation */}
-                    {scaleProjections.length > 0 && (
-                        <div className="mt-4 p-4 rounded-2xl bg-slate-900/50 border border-white/5">
-                            <p className="text-[10px] text-slate-500 uppercase mb-1">💡 Recomendación</p>
-                            {(() => {
-                                const best = scaleProjections.filter(p => p.isAffordable && p.dailyProfit > 0).pop();
-                                if (best) {
-                                    return (
-                                        <p className="text-sm text-slate-300">
-                                            Con tu capital de <span className="text-white font-bold">{formatMoney(scaleCapital)}</span>,
-                                            puedes gastar hasta <span className="text-orange-400 font-bold">{formatMoney(best.dailySpend)}/día</span> en ads
-                                            para generar aproximadamente <span className="text-emerald-400 font-bold">{formatMoney(best.monthlyProfit)}/mes</span>.
-                                        </p>
-                                    );
-                                }
-                                return <p className="text-sm text-rose-400">Necesitas más historial de ventas para proyecciones precisas.</p>;
-                            })()}
-                        </div>
-                    )}
+                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+                        {scaleProjections.map((proj, i) => (
+                            <div key={i} className={`p-3 rounded-xl border ${proj.isAffordable ? 'bg-indigo-500/10 border-indigo-500/20' : 'bg-slate-800/50 border-white/5 opacity-50'}`}>
+                                <div className="text-[10px] uppercase text-slate-500 mb-1">Spend/Day</div>
+                                <div className="text-lg font-bold text-white font-mono mb-2">{formatMoney(proj.dailySpend)}</div>
+
+                                <div className="text-[9px] text-slate-400 flex justify-between mb-1">
+                                    <span>Profit/Mo</span>
+                                    <span className={proj.monthlyProfit > 0 ? 'text-emerald-400' : 'text-rose-400'}>{formatMoney(proj.monthlyProfit)}</span>
+                                </div>
+                                <div className="text-[9px] text-slate-400 flex justify-between">
+                                    <span>Cap. Req</span>
+                                    <span className={proj.isAffordable ? 'text-indigo-300' : 'text-rose-400'}>{formatMoney(proj.capitalNeeded)}</span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
                 </div>
             )}
         </div>

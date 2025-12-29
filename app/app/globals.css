@@ -37,3 +37,24 @@ body {
   background: #334155;
   border-radius: 10px;
 }
+
+@keyframes ticker-slide {
+  0% {
+    transform: translateX(0);
+  }
+
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-ticker-slide {
+  display: flex;
+  width: max-content;
+  /* Ensure container is wide enough */
+  animation: ticker-slide 40s linear infinite;
+}
+
+.animate-ticker-slide:hover {
+  animation-play-state: paused;
+}

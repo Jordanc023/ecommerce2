@@ -60,10 +60,12 @@ export function HighPriorityTasksCard() {
     }, []);
 
     return (
-        <div className="h-full w-full p-8 rounded-[30px] bg-slate-900/30 backdrop-blur-md border border-white/5 relative overflow-hidden flex flex-col">
+        <div className="h-full w-full p-8 rounded-[30px] bg-brand-darkest/60 backdrop-blur-2xl border border-brand-light/10 relative overflow-hidden flex flex-col shadow-xl shadow-black/20 ring-1 ring-white/5 group hover:border-brand-primary/30 transition-all duration-500">
+            {/* Background Glow */}
+            <div className="absolute -top-20 -right-20 w-64 h-64 bg-brand-primary/5 rounded-full blur-[80px] pointer-events-none" />
             <div className="flex items-center justify-between mb-8 relative z-10">
-                <h2 className="text-[10px] uppercase font-bold text-slate-400 tracking-[0.2em]">Prioridad Alta</h2>
-                <button className="w-8 h-8 rounded-full bg-slate-800/50 flex items-center justify-center text-slate-400 hover:text-white transition-colors border border-white/5">
+                <h2 className="text-[10px] uppercase font-bold text-brand-light/60 tracking-[0.2em]">Prioridad Alta</h2>
+                <button className="w-8 h-8 rounded-full bg-brand-primary/20 flex items-center justify-center text-brand-light hover:text-white transition-colors border border-brand-accent/20">
                     +
                 </button>
             </div>
@@ -77,8 +79,9 @@ export function HighPriorityTasksCard() {
                     highPriorityTasks.slice(0, 5).map((task) => (
                         <div
                             key={task.id}
-                            className="group flex items-center gap-4 p-4 rounded-2xl hover:bg-white/5 transition-all border border-transparent hover:border-white/5 cursor-pointer bg-[#151925]/50 backdrop-blur-sm"
+                            className="group/item flex items-center gap-4 p-4 rounded-2xl hover:bg-brand-primary/10 transition-all border border-transparent hover:border-brand-primary/20 cursor-pointer bg-brand-dark/40 backdrop-blur-md relative overflow-hidden"
                         >
+                            <div className="absolute inset-0 bg-gradient-to-r from-brand-primary/0 via-brand-primary/5 to-transparent opacity-0 group-hover/item:opacity-100 transition-opacity pointer-events-none" />
                             <div className={cn(
                                 "w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all",
                                 task.status === 'DONE' ? "bg-emerald-500 border-emerald-500" : "border-slate-600 group-hover:border-slate-400"

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { Outfit } from "next/font/google";
+import { Outfit, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
 const outfit = Outfit({ subsets: ["latin"] });
+const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: '--font-mono' });
 
 export const metadata: Metadata = {
   title: "G.Take Dashboard",
@@ -15,8 +16,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es">
-      <body className={outfit.className}>{children}</body>
+    <html lang="es" suppressHydrationWarning>
+      <body className={`${outfit.className} ${jetbrainsMono.variable}`} suppressHydrationWarning>{children}</body>
     </html>
   );
 }
